@@ -63,24 +63,50 @@ do
     end
 end
 print("[kd] executor:",DX.name,"| touch:",DX.touch,"| missing:",#DX.missing>0 and table.concat(DX.missing,",") or "none")
+function DX.say(msg,bad)
+    pcall(function()
+        local g=playerGui:FindFirstChild("KD_BOOT")
+        if not msg then if g then g:Destroy() end return end
+        if not g then
+            g=Instance.new("ScreenGui"); g.Name="KD_BOOT"; g.ResetOnSpawn=false; g.IgnoreGuiInset=true
+            g.DisplayOrder=999; g.Parent=playerGui
+            local b=Instance.new("TextButton"); b.Name="L"; b.Size=UDim2.new(1,-20,0,0)
+            b.AutomaticSize=Enum.AutomaticSize.Y; b.Position=UDim2.new(0,10,0,6)
+            b.BackgroundColor3=Color3.fromRGB(16,22,30); b.BackgroundTransparency=0.15; b.BorderSizePixel=0
+            b.TextWrapped=true; b.TextXAlignment=Enum.TextXAlignment.Left; b.TextYAlignment=Enum.TextYAlignment.Top
+            b.Font=Enum.Font.Code; b.TextSize=12; b.AutoButtonColor=false; b.Parent=g
+            b.Activated:Connect(function() g:Destroy() end)
+        end
+        local b=g:FindFirstChild("L")
+        b.Text="[BAD2DABONE] "..msg
+        b.TextColor3=bad and Color3.fromRGB(255,130,130) or Color3.fromRGB(190,230,255)
+    end)
+end
+DX.say("stage 1/3: waiting for game remotes")
 local guiConns = {}
 local kdThreads = {}
 local function trackConn(c) guiConns[#guiConns+1]=c; return c end
-local events    = ReplicatedStorage:WaitForChild("events")
-local Solo           = events:WaitForChild("SoloPlrEvents")
+local events    = ReplicatedStorage:WaitForChild("events",20)
+if not events then DX.say("events folder not found. wrong game or not loaded yet. rejoin and re-run.",true) return end
+local Solo           = events:WaitForChild("SoloPlrEvents",10)
 local Duo            = events:FindFirstChild("DuoPlrEvents")
 local ValueChange2   = events:FindFirstChild("ValueChange2")
 local MoneyGain      = events:FindFirstChild("MoneyGain")
 local NonFightEvents = events:FindFirstChild("NonFightEvents")
 local customweldacc  = NonFightEvents and NonFightEvents:FindFirstChild("customweldacc")
 local CharRemote     = NonFightEvents and NonFightEvents:FindFirstChild("Char")
-local MainKeys       = events:WaitForChild("MainKeys")
+local MainKeys       = events:WaitForChild("MainKeys",10)
 local ValueChange    = events:FindFirstChild("ValueChange")
 local IsolatedBlock  = events:FindFirstChild("isolatedblock")
 local PvpToggle      = events:FindFirstChild("PvpToggle")
 local SneakEvents    = events:FindFirstChild("SneakRequestEvents")
 local SendSneak      = SneakEvents and SneakEvents:FindFirstChild("SendSneakToServer")
-local ToolMoves      = events:WaitForChild("ToolMoves")
+local ToolMoves      = events:WaitForChild("ToolMoves",10)
+if not (Solo and MainKeys and ToolMoves) then
+    DX.say("missing remotes: "..(Solo and "" or "SoloPlrEvents ")..(MainKeys and "" or "MainKeys ")..(ToolMoves and "" or "ToolMoves"),true)
+    return
+end
+DX.say("stage 2/3: remotes ok, loading features")
 
 local looseFightBlocked  = false
 local beatDownBlocked    = false
@@ -117,22 +143,48 @@ local HITBOX_METHODS = {"Torso","Head","Head+Torso","Root Part"}
 local hookActive = false
 
 pcall(function()
-    if not (hookmetamethod and getnamecallmethod and newcclosure and checkcaller) then return end
+    if not (hookmetamethod and getnamecallmethod) then return end
     local old
-    old = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
-        if not checkcaller() and getnamecallmethod() == "FireServer" then
-            if self == Solo then
-                local a1 = ...
-                if looseFightBlocked and a1 == "LooseFight" then return end
-                if beatDownBlocked and a1 == "BeatDown" then return end
-            elseif Duo and self == Duo and duoBlocked then
-                return
+    local function hook(self, ...)
+        local m = getnamecallmethod()
+        if m == "FireServer" and (self == Solo or (Duo and self == Duo)) then
+            if not (checkcaller and checkcaller()) then
+                if self == Solo then
+                    local a1 = ...
+                    if looseFightBlocked and a1 == "LooseFight" then return end
+                    if beatDownBlocked and a1 == "BeatDown" then return end
+                elseif duoBlocked then
+                    return
+                end
             end
         end
         return old(self, ...)
-    end))
+    end
+    old = hookmetamethod(game, "__namecall", newcclosure and newcclosure(hook) or hook)
     hookActive = true
 end)
+if not hookActive then
+    pcall(function()
+        if not (getrawmetatable and setreadonly) then return end
+        local mt = getrawmetatable(game)
+        local oldNC = mt and mt.__namecall
+        if not oldNC then return end
+        local function nc(self, ...)
+            if rawequal(self, Solo) then
+                local a1 = ...
+                if looseFightBlocked and a1 == "LooseFight" then return end
+                if beatDownBlocked and a1 == "BeatDown" then return end
+            elseif Duo and rawequal(self, Duo) and duoBlocked then
+                return
+            end
+            return oldNC(self, ...)
+        end
+        setreadonly(mt, false)
+        mt.__namecall = newcclosure and newcclosure(nc) or nc
+        setreadonly(mt, true)
+        hookActive = true
+    end)
+end
 print("[kd] hook active:", hookActive)
 
 local function getTorso(char)
@@ -1360,6 +1412,7 @@ do
     })
 end
 
+DX.say("stage 3/3: features ready, building picker")
 -- ===== theme core: Sky / Dark =====
 KD.theme="sky"
 KD.btnSync={}; KD.onTheme={}; KD.themeRoots={}
@@ -3126,7 +3179,10 @@ local function buildSneakPanel()
     end)
 end
 
-buildSneakPanel()
+do
+    local okS,errS=pcall(buildSneakPanel)
+    if not okS then warn("[kd] sneak panel failed:",errS) end
+end
 env.KDCleanup=function()
     pcall(killStop)
     for _,f in ipairs(features) do
@@ -3134,7 +3190,7 @@ env.KDCleanup=function()
     end
     for _,c in ipairs(guiConns) do pcall(function() c:Disconnect() end) end
     for _,t in ipairs(kdThreads) do pcall(task.cancel,t) end
-    for _,n in ipairs({"KD_PRIVATE","KD_PRIVATE_MAIN","KD_SNEAK"}) do
+    for _,n in ipairs({"KD_PRIVATE","KD_PRIVATE_MAIN","KD_SNEAK","KD_BOOT"}) do
         local g=playerGui:FindFirstChild(n)
         if g then g:Destroy() end
     end
@@ -3143,8 +3199,15 @@ end
 function DX.launch(mobile)
     if DX.launched then return end
     DX.launched=true
-    buildUI(mobile)
+    local ok,err=xpcall(buildUI,function(e) return tostring(e).."\n"..tostring(debug.traceback()) end,mobile)
+    if ok then
+        DX.say(nil)
+    else
+        warn("[kd] buildUI failed:",err)
+        DX.say("UI failed: "..tostring(err):sub(1,450).."\n(tap to dismiss)",true)
+    end
 end
+DX.say(nil)
 makeSelBtn("PC",    20,  KT(40,130,198),  function() DX.launch(false) end)
 makeSelBtn("Mobile",150, KT(40,130,198),  function() DX.launch(true) end)
 if DX.name~="unknown" then ssub.Text="Select platform  ·  "..DX.name end
