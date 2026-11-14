@@ -30,6 +30,39 @@ local player    = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local env = (getgenv and getgenv()) or _G
 if env.KDCleanup then pcall(env.KDCleanup) end
+
+-- delta / executor compat (single local to stay under the 200-local limit)
+local DX={name="unknown",touch=UIS.TouchEnabled and not UIS.KeyboardEnabled,chosen=false,launched=false,missing={}}
+pcall(function()
+    if identifyexecutor then DX.name=tostring((identifyexecutor())) end
+end)
+DX.delta=DX.name:lower():find("delta",1,true)~=nil
+do
+    local g=env
+    local function alias(name,...)
+        if type(g[name])=="function" then return end
+        for i=1,select("#",...) do
+            local f=(select(i,...))
+            if type(f)=="function" then g[name]=f; return end
+        end
+    end
+    alias("getconnections",g.get_signal_cons)
+    alias("getcustomasset",g.getsynasset)
+    alias("setclipboard",g.toclipboard,g.set_clipboard)
+    alias("request",g.http_request,g.syn and g.syn.request,g.fluxus and g.fluxus.request)
+    alias("hookfunction",g.replaceclosure,g.replace_closure)
+    if type(g.setreadonly)~="function" then
+        local mw,mr=g.make_writeable,g.make_readonly
+        if type(mw)=="function" and type(mr)=="function" then
+            g.setreadonly=function(t,ro) if ro then mr(t) else mw(t) end end
+        end
+    end
+    for _,n in ipairs({"hookmetamethod","getnamecallmethod","newcclosure","checkcaller","getrawmetatable","setreadonly",
+        "getconnections","getcustomasset","writefile","readfile","isfile","setclipboard","decompile","request"}) do
+        if type(g[n])~="function" then DX.missing[#DX.missing+1]=n end
+    end
+end
+print("[kd] executor:",DX.name,"| touch:",DX.touch,"| missing:",#DX.missing>0 and table.concat(DX.missing,",") or "none")
 local guiConns = {}
 local kdThreads = {}
 local function trackConn(c) guiConns[#guiConns+1]=c; return c end
@@ -1441,7 +1474,7 @@ function FX.start()
             end
         end
         acc=acc+dt
-        if acc<0.033 then return end
+        if acc<(DX.touch and 0.066 or 0.033) then return end
         acc=0
         for i=#FX.flow,1,-1 do
             local it=FX.flow[i]
@@ -1532,6 +1565,7 @@ local function makeSelBtn(text,x,color,cb)
     btn.Parent=selFrame; Instance.new("UICorner",btn).CornerRadius=UDim.new(0,10)
     FX.sheen(btn); FX.rim(btn)
     btn.MouseButton1Click:Connect(function()
+        DX.chosen=true
         TweenService:Create(selFrame,TW_FAST,{BackgroundTransparency=1}):Play()
         for _,v in ipairs(selFrame:GetDescendants()) do
             if v:IsA("TextLabel") or v:IsA("TextButton") then TweenService:Create(v,TW_FAST,{TextTransparency=1}):Play() end
@@ -3106,5 +3140,20 @@ env.KDCleanup=function()
     end
 end
 
-makeSelBtn("PC",    20,  KT(40,130,198),  function() buildUI(false) end)
-makeSelBtn("Mobile",150, KT(40,130,198),  function() buildUI(true) end)
+function DX.launch(mobile)
+    if DX.launched then return end
+    DX.launched=true
+    buildUI(mobile)
+end
+makeSelBtn("PC",    20,  KT(40,130,198),  function() DX.launch(false) end)
+makeSelBtn("Mobile",150, KT(40,130,198),  function() DX.launch(true) end)
+if DX.name~="unknown" then ssub.Text="Select platform  ·  "..DX.name end
+if DX.delta and DX.touch then
+    ssub.Text="Delta detected  ·  loading mobile layout"
+    kdThreads[#kdThreads+1]=task.delay(0.9,function()
+        if DX.chosen or DX.launched then return end
+        DX.chosen=true
+        if selFrame.Parent then selFrame:Destroy() end
+        DX.launch(true)
+    end)
+end
