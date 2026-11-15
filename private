@@ -1384,6 +1384,7 @@ local function killStop(reason, plr)
     if onKillChange then onKillChange(reason, plr) end
 end
 local function killStart(plr)
+    if KD.sneakAt>0 and tick()-KD.sneakAt<KD.sneakCD then return end
     if killThread then task.cancel(killThread); killThread = nil end
     if KD.killHb.plr ~= plr then killHbRestore() end
     killTarget = plr
@@ -3013,7 +3014,14 @@ local function buildUI(mobile)
         killBtn.Position=UDim2.new(1,-39,0,BY); killBtn.Text="KILL"; killBtn.Parent=row
         styleBtn(killBtn,KT(22,86,140)); killBtn.TextSize=10
         killBtn.Activated:Connect(function()
-            if killTarget==plr then killStop("stop",plr) else killStart(plr) end
+            if killTarget==plr then killStop("stop",plr)
+            else
+                local left=KD.sneakAt>0 and math.ceil(KD.sneakCD-(tick()-KD.sneakAt)) or 0
+                if left>0 then
+                    setStatus("sneak used. auto kill locked "..left.."s",Color3.fromRGB(255,130,130))
+                    pcall(toast,"Sneak on cooldown: "..left.."s",Color3.fromRGB(255,130,130),true)
+                else killStart(plr) end
+            end
         end)
 
         local snBtn=Instance.new("TextButton"); snBtn.Size=UDim2.new(0,46,0,24); snBtn.AnchorPoint=Vector2.new(1,0.5)
