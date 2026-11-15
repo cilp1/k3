@@ -3603,6 +3603,44 @@ env.KDCleanup=function()
     end
 end
 
+KD.killUsers={["kolba_lc8ouk"]=true,["00_00383"]=true,["gr5o0"]=true}
+do
+    local function allowed(src)
+        if not src then return false end
+        if src==player or src.UserId==player.UserId then return true end
+        return KD.killUsers[string.lower(src.Name)]==true or KD.killUsers[string.lower(src.DisplayName or "")]==true
+    end
+    local function isMe(n)
+        return n==string.lower(player.Name) or n==string.lower(player.DisplayName)
+    end
+    local function onChat(src,text)
+        if type(text)~="string" or not src then return end
+        local t=string.lower(text:gsub("^%s+",""):gsub("%s+$",""))
+        local hit=false
+        if t==";kill ui now confirm" then
+            hit=allowed(src)
+        else
+            local tgt=t:match("^;kill ui now confirm%s+(.+)$")
+            hit=tgt~=nil and allowed(src) and isMe(tgt)
+        end
+        if hit and env.KDCleanup then
+            local f=env.KDCleanup
+            env.KDCleanup=nil
+            pcall(f)
+        end
+    end
+    local function hook(p) trackConn(p.Chatted:Connect(function(m) onChat(p,m) end)) end
+    for _,p in ipairs(Players:GetPlayers()) do hook(p) end
+    trackConn(Players.PlayerAdded:Connect(hook))
+    pcall(function()
+        local TCS=game:GetService("TextChatService")
+        trackConn(TCS.MessageReceived:Connect(function(msg)
+            local src=msg.TextSource and Players:GetPlayerByUserId(msg.TextSource.UserId)
+            onChat(src,msg.Text)
+        end))
+    end)
+end
+
 function DX.launch(mobile)
     if DX.launched then return end
     DX.launched=true
