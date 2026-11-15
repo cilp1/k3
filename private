@@ -63,26 +63,215 @@ do
     end
 end
 print("[kd] executor:",DX.name,"| touch:",DX.touch,"| missing:",#DX.missing>0 and table.concat(DX.missing,",") or "none")
+do
+local ACC=Color3.fromRGB(127,208,255)
+local RED=Color3.fromRGB(255,130,130)
+local NAVY=Color3.fromRGB(6,18,31)
+local WHITE=Color3.new(1,1,1)
+local STATUS={"Waiting for game remotes","Remotes ok, loading features","Features ready, building picker","Ready, choose your platform"}
+local STEPS={"Game remotes","Features","Interface"}
+local ui=nil
+
+local function mk(class,props,parent)
+    local o=Instance.new(class)
+    for k,v in pairs(props) do o[k]=v end
+    o.Parent=parent
+    return o
+end
+local function kp(t,v) return NumberSequenceKeypoint.new(t,v) end
+local function lbl(parent,text,x,y,w,h,size,color,font,align)
+    return mk("TextLabel",{BackgroundTransparency=1,Position=UDim2.new(0,x,0,y),Size=UDim2.new(0,w,0,h),
+        Text=text,TextColor3=color,TextSize=size,Font=font or Enum.Font.GothamSemibold,
+        TextXAlignment=align or Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Center,RichText=true},parent)
+end
+local function tw(o,props,t)
+    TweenService:Create(o,TweenInfo.new(t or 0.35,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),props):Play()
+end
+
+local function build()
+    local g=mk("ScreenGui",{Name="KD_BOOT",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=999,
+        ZIndexBehavior=Enum.ZIndexBehavior.Sibling},playerGui)
+    local grp=mk("CanvasGroup",{Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,BorderSizePixel=0},g)
+    local bg=mk("TextButton",{Size=UDim2.new(1,0,1,0),BackgroundColor3=NAVY,BorderSizePixel=0,Text="",AutoButtonColor=false},grp)
+    local scene=mk("Frame",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.new(0.5,0,0.5,0),
+        Size=UDim2.new(0,1280,0,720),BackgroundTransparency=1,BorderSizePixel=0},bg)
+    local sc=mk("UIScale",{},scene)
+    local cam=workspace.CurrentCamera
+    local function fit()
+        local v=cam and cam.ViewportSize or Vector2.new(1280,720)
+        sc.Scale=math.max(0.3,math.min(v.X/1280,v.Y/720))
+    end
+    fit()
+    local camConn=cam and cam:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+
+    local ringG={}
+    for _,d in ipairs({780,540}) do
+        local f=mk("Frame",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.new(0.5,0,0,317),
+            Size=UDim2.new(0,d,0,d),BackgroundTransparency=1,BorderSizePixel=0},scene)
+        mk("UICorner",{CornerRadius=UDim.new(1,0)},f)
+        local st=mk("UIStroke",{Color=WHITE,Thickness=1.5},f)
+        ringG[#ringG+1]=mk("UIGradient",{Color=ColorSequence.new(ACC),
+            Transparency=NumberSequence.new({kp(0,0.45),kp(0.5,1),kp(1,0.45)})},st)
+    end
+    for _,y in ipairs({596,618,640}) do
+        local r=mk("Frame",{Position=UDim2.new(0,0,0,y),Size=UDim2.new(1,0,0,1),BackgroundColor3=ACC,
+            BackgroundTransparency=0.55,BorderSizePixel=0},scene)
+        mk("UIGradient",{Transparency=NumberSequence.new({kp(0,1),kp(0.18,0),kp(0.82,0),kp(1,1)})},r)
+    end
+    local hl=mk("Frame",{Position=UDim2.new(0,-200,0,617),Size=UDim2.new(0,200,0,3),BackgroundColor3=WHITE,BorderSizePixel=0},scene)
+    mk("UIGradient",{Transparency=NumberSequence.new({kp(0,1),kp(0.5,0.1),kp(1,1)})},hl)
+
+    local crown=mk("Frame",{Position=UDim2.new(0,606,0,150),Size=UDim2.new(0,68,0,52),BackgroundTransparency=1,BorderSizePixel=0},scene)
+    local function gem(x,y,s)
+        mk("Frame",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.new(0,x,0,y),Size=UDim2.new(0,s,0,s),
+            Rotation=45,BackgroundColor3=ACC,BorderSizePixel=0},crown)
+    end
+    gem(10,10,11); gem(34,6,13); gem(58,10,11)
+    local body=mk("Frame",{Position=UDim2.new(0,6,0,18),Size=UDim2.new(0,56,0,22),BackgroundTransparency=1,BorderSizePixel=0},crown)
+    mk("UICorner",{CornerRadius=UDim.new(0,4)},body)
+    mk("UIStroke",{Color=ACC,Thickness=2.5},body)
+    local band=mk("Frame",{Position=UDim2.new(0,6,0,44),Size=UDim2.new(0,56,0,5),BackgroundColor3=ACC,BorderSizePixel=0},crown)
+    mk("UICorner",{CornerRadius=UDim.new(1,0)},band)
+
+    local wm=lbl(scene,"BAD2DABONE",140,218,1000,112,96,WHITE,Enum.Font.GothamBold,Enum.TextXAlignment.Center)
+    mk("UIGradient",{Rotation=90,Color=ColorSequence.new(WHITE,Color3.fromRGB(180,227,255))},wm)
+    lbl(scene,"P R I V A T E   H U B",140,337,1000,18,13,Color3.fromRGB(143,180,208),Enum.Font.GothamSemibold,Enum.TextXAlignment.Center)
+
+    local prog=mk("Frame",{Position=UDim2.new(0,340,0,399),Size=UDim2.new(0,600,0,120),BackgroundTransparency=1,BorderSizePixel=0},scene)
+    local status=lbl(prog,"",0,0,480,28,14,Color3.fromRGB(201,220,236),Enum.Font.Gotham)
+    local pctL=lbl(prog,"0%",480,-3,120,32,24,WHITE,Enum.Font.GothamSemibold,Enum.TextXAlignment.Right)
+    local fills,shims,dots,dotSt,nums,titles,states={}, {}, {}, {}, {}, {}, {}
+    for i=1,3 do
+        local seg=mk("Frame",{Position=UDim2.new(0,(i-1)*202,0,42),Size=UDim2.new(0,196,0,8),
+            BackgroundColor3=Color3.fromRGB(15,42,64),BorderSizePixel=0,ClipsDescendants=true},prog)
+        mk("UICorner",{CornerRadius=UDim.new(1,0)},seg)
+        fills[i]=mk("Frame",{Size=UDim2.new(0,0,1,0),BackgroundColor3=ACC,BorderSizePixel=0,ClipsDescendants=true},seg)
+        mk("UICorner",{CornerRadius=UDim.new(1,0)},fills[i])
+        shims[i]=mk("Frame",{Position=UDim2.new(-0.4,0,0,0),Size=UDim2.new(0.4,0,1,0),BackgroundColor3=WHITE,BorderSizePixel=0,Visible=false},fills[i])
+        mk("UIGradient",{Transparency=NumberSequence.new({kp(0,1),kp(0.5,0.25),kp(1,1)})},shims[i])
+
+        local cx=math.floor((i-1)*205.33)
+        dots[i]=mk("Frame",{Position=UDim2.new(0,cx,0,74),Size=UDim2.new(0,30,0,30),BackgroundColor3=ACC,BackgroundTransparency=1,BorderSizePixel=0},prog)
+        mk("UICorner",{CornerRadius=UDim.new(1,0)},dots[i])
+        dotSt[i]=mk("UIStroke",{Color=Color3.fromRGB(59,91,120),Thickness=1.5},dots[i])
+        nums[i]=mk("TextLabel",{Size=UDim2.new(1,0,1,0),BackgroundTransparency=1,Text="0"..i,TextSize=12,
+            Font=Enum.Font.GothamSemibold,TextColor3=Color3.fromRGB(143,169,191)},dots[i])
+        titles[i]=lbl(prog,STEPS[i],cx+42,72,150,18,14,Color3.fromRGB(155,179,199),Enum.Font.GothamSemibold)
+        states[i]=lbl(prog,"Queued",cx+42,90,150,16,12,Color3.fromRGB(143,169,191),Enum.Font.Gotham)
+    end
+
+    local errCard=mk("Frame",{Position=UDim2.new(0,340,0,380),Size=UDim2.new(0,600,0,170),
+        BackgroundColor3=Color3.fromRGB(32,14,20),BorderSizePixel=0,Visible=false},scene)
+    mk("UICorner",{CornerRadius=UDim.new(0,10)},errCard)
+    mk("UIStroke",{Color=RED,Thickness=1.5},errCard)
+    lbl(errCard,"LOAD FAILED",18,12,560,20,14,RED,Enum.Font.GothamSemibold)
+    local errMsg=mk("TextLabel",{Position=UDim2.new(0,18,0,38),Size=UDim2.new(0,564,0,98),BackgroundTransparency=1,Text="",
+        TextColor3=Color3.fromRGB(255,205,205),TextSize=14,Font=Enum.Font.RobotoMono,TextWrapped=true,
+        TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top},errCard)
+    lbl(errCard,"Tap anywhere to dismiss",18,142,560,18,12,Color3.fromRGB(190,150,155),Enum.Font.Gotham)
+
+    local exName=tostring(DX.name):gsub("[<>&]","")
+    lbl(scene,'<font color="#7f9db7">EXECUTOR</font>   <font color="#ffffff">'..exName..'</font>',48,672,500,18,12,WHITE,Enum.Font.GothamSemibold)
+    local tip=DX.touch and "Minimize the menu with the dash button." or "Press End to hide the menu, or minimize it with the dash button."
+    lbl(scene,'<font color="#7f9db7">TIP</font>   <font color="#c9dcec">'..tip..'</font>',672,672,560,18,12,WHITE,Enum.Font.Gotham,Enum.TextXAlignment.Right)
+
+    local state={stage=0,err=false}
+    local function setStage(n)
+        state.stage=n; state.err=false
+        errCard.Visible=false; prog.Visible=true
+        local total=0
+        for i=1,3 do
+            local done=i<n
+            local cur=i==n
+            local frac=done and 1 or (cur and 0.55 or 0)
+            total=total+frac
+            tw(fills[i],{Size=UDim2.new(frac,0,1,0)})
+            shims[i].Visible=cur
+            tw(dots[i],{BackgroundTransparency=done and 0 or 1})
+            dotSt[i].Color=(done or cur) and ACC or Color3.fromRGB(59,91,120)
+            nums[i].TextColor3=done and Color3.fromRGB(4,19,31) or (cur and ACC or Color3.fromRGB(143,169,191))
+            titles[i].TextColor3=(done or cur) and WHITE or Color3.fromRGB(155,179,199)
+            states[i].Text=done and "Done" or (cur and "Working" or "Queued")
+            states[i].TextColor3=done and ACC or (cur and Color3.fromRGB(201,220,236) or Color3.fromRGB(143,169,191))
+        end
+        pctL.Text=string.format("%d%%",math.floor(total/3*100+0.5))
+        status.Text='<font color="#7fd0ff"><b>'..(n==4 and "READY" or ("STAGE "..n.."/3"))..'</b></font>   '..STATUS[n]
+    end
+    local function setError(msg)
+        state.err=true
+        prog.Visible=false
+        errCard.Visible=true
+        errMsg.Text=tostring(msg)
+    end
+    local function setNote(msg)
+        if state.err then return end
+        status.Text=tostring(msg):gsub("[<>&]","")
+    end
+
+    local t=0
+    local conn
+    conn=RunService.Heartbeat:Connect(function(dt)
+        if not g.Parent then
+            conn:Disconnect()
+            if camConn then camConn:Disconnect() end
+            return
+        end
+        t=t+dt
+        ringG[1].Rotation=(t*10)%360
+        ringG[2].Rotation=360-(t*6)%360
+        crown.Position=UDim2.new(0,606,0,150+math.sin(t*2)*4)
+        hl.Position=UDim2.new(0,((t*230)%1480)-200,0,617)
+        local p=((t*0.7)%1.6)-0.4
+        for i=1,3 do
+            if shims[i].Visible then shims[i].Position=UDim2.new(p,0,0,0) end
+        end
+    end)
+
+    bg.Activated:Connect(function()
+        if ui and ui.gui==g then ui=nil end
+        if g.Parent then g:Destroy() end
+    end)
+    task.delay(30,function()
+        if g.Parent and not state.err and state.stage<4 then
+            setError("stuck at stage "..tostring(state.stage)..". check the F9 console for the red error, then tap to dismiss.")
+        end
+    end)
+
+    return {gui=g,grp=grp,setStage=setStage,setError=setError,setNote=setNote}
+end
+
+local function ensure()
+    if ui and ui.gui.Parent then return ui end
+    local old=playerGui:FindFirstChild("KD_BOOT")
+    if old then old:Destroy() end
+    ui=build()
+    return ui
+end
+
+function DX.stage(n)
+    pcall(function() ensure().setStage(n) end)
+end
 function DX.say(msg,bad)
     pcall(function()
-        local g=playerGui:FindFirstChild("KD_BOOT")
-        if not msg then if g then g:Destroy() end return end
-        if not g then
-            g=Instance.new("ScreenGui"); g.Name="KD_BOOT"; g.ResetOnSpawn=false; g.IgnoreGuiInset=true
-            g.DisplayOrder=999; g.Parent=playerGui
-            local b=Instance.new("TextButton"); b.Name="L"; b.Size=UDim2.new(1,-20,0,0)
-            b.AutomaticSize=Enum.AutomaticSize.Y; b.Position=UDim2.new(0,10,0,6)
-            b.BackgroundColor3=Color3.fromRGB(16,22,30); b.BackgroundTransparency=0.15; b.BorderSizePixel=0
-            b.TextWrapped=true; b.TextXAlignment=Enum.TextXAlignment.Left; b.TextYAlignment=Enum.TextYAlignment.Top
-            b.Font=Enum.Font.Code; b.TextSize=12; b.AutoButtonColor=false; b.Parent=g
-            b.Activated:Connect(function() g:Destroy() end)
-        end
-        local b=g:FindFirstChild("L")
-        b.Text="[BAD2DABONE] "..msg
-        b.TextColor3=bad and Color3.fromRGB(255,130,130) or Color3.fromRGB(190,230,255)
+        if not msg then DX.hide() return end
+        if bad then ensure().setError(msg) else ensure().setNote(msg) end
     end)
 end
-DX.say("stage 1/3: waiting for game remotes")
+function DX.hide()
+    pcall(function()
+        local u=ui
+        if not u then
+            local old=playerGui:FindFirstChild("KD_BOOT")
+            if old then old:Destroy() end
+            return
+        end
+        ui=nil
+        TweenService:Create(u.grp,TweenInfo.new(0.4,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{GroupTransparency=1}):Play()
+        task.delay(0.45,function() if u.gui.Parent then u.gui:Destroy() end end)
+    end)
+end
+end
+DX.stage(1)
 local guiConns = {}
 local kdThreads = {}
 local function trackConn(c) guiConns[#guiConns+1]=c; return c end
@@ -106,7 +295,7 @@ if not (Solo and MainKeys and ToolMoves) then
     DX.say("missing remotes: "..(Solo and "" or "SoloPlrEvents ")..(MainKeys and "" or "MainKeys ")..(ToolMoves and "" or "ToolMoves"),true)
     return
 end
-DX.say("stage 2/3: remotes ok, loading features")
+DX.stage(2)
 
 local looseFightBlocked  = false
 local beatDownBlocked    = false
@@ -484,7 +673,7 @@ local function comboDeactivate()
 end
 
 
-local HL={delay=0,burst=2,pick=0.1}
+local HL={delay=0,burst=100000,pick=0.1}
 local headlockActivate,headlockDeactivate
 do
 local hlTarget,hlPickAt,hlNextAt=nil,0,0
@@ -504,9 +693,12 @@ local function hlStep()
     local hum=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
     if hum and hum:GetState()==Enum.HumanoidStateType.Seated then return end
     local name=hlTarget.Name
-    for _=1,math.floor(HL.burst) do
-        local ok,err=pcall(function() Duo:FireServer("DamageTool",name) end)
+    local t0=os.clock()
+    local fire=Duo.FireServer
+    for i=1,math.floor(HL.burst) do
+        local ok,err=pcall(fire,Duo,"DamageTool",name)
         if not ok then warn("[headlock]",err); hlNextAt=now+0.5; return end
+        if i%64==0 and os.clock()-t0>0.006 then break end
     end
     hlNextAt=now+HL.delay
 end
@@ -613,6 +805,39 @@ local function stompDeactivate()
 end
 
 local KD={low={on=false,thr=10,margin=10},stat={on=true,cache=setmetatable({},{__mode="k"})}}
+KD.sneakCD=125; KD.sneakAt=0
+KD.presets={
+    {name="Default",acts={"Punch","Drag","DamageTool"}},
+    {name="Push First",acts={"Push","Punch","Drag","DamageTool"}},
+    {name="Stomp Finish",acts={"Punch","Drag","DamageTool","Stomp"}},
+    {name="Triple Punch",acts={"Punch","Punch","Punch","Drag","DamageTool"}},
+}
+KD.presetBuiltin=#KD.presets
+KD.presetIdx=1
+KD.presetSeq=0
+KD.actNames={punch="Punch",drag="Drag",damagetool="DamageTool",damage="DamageTool",dt="DamageTool",push="Push",stomp="Stomp"}
+function KD.cleanActs(list)
+    local out={}
+    for _,a in ipairs(list) do
+        local c=KD.actNames[(tostring(a):lower():gsub("[^%a]",""))]
+        if c then out[#out+1]=c end
+        if #out>=12 then break end
+    end
+    return #out>0 and out or nil
+end
+function KD.parseActs(str)
+    local list={}
+    for w in tostring(str):gmatch("%a+") do list[#list+1]=w end
+    return KD.cleanActs(list)
+end
+function KD.applyPreset(i)
+    local p=KD.presets[i]
+    if not p then return false end
+    KD.presetIdx=i
+    for k=#COMBO_ACTIONS,1,-1 do COMBO_ACTIONS[k]=nil end
+    for k,a in ipairs(p.acts) do COMBO_ACTIONS[k]=a end
+    return true
+end
 KD.hpFill=function(p) return Color3.fromRGB(30,116,200):Lerp(Color3.fromRGB(170,232,255),math.clamp(p,0,1)) end
 KD.hpText=function(p) return Color3.fromRGB(204,234,253):Lerp(Color3.new(1,1,1),math.clamp(p,0,1)) end
 do
@@ -726,7 +951,7 @@ do
             end
         end
         local complete=f and f.W and f.L and f.P
-        if tick()-e.at>(complete and 15 or 3) then
+        if tick()-e.at>(complete and 30 or 6) then
             f=scanStats(plr); e.found=f; e.at=tick()
         end
         if not f then return "" end
@@ -801,14 +1026,14 @@ local function buildEspBB(other)
     bb.Name=ESP_TAG; bb.Size=UDim2.new(0,170,0,56); bb.StudsOffset=Vector3.new(0,3.7,0)
     bb.AlwaysOnTop=true; bb.MaxDistance=900; bb.ResetOnSpawn=false; bb.Adornee=root; bb.Parent=root
     local nl=Instance.new("TextLabel"); nl.Size=UDim2.new(1,0,0,20); nl.BackgroundTransparency=1
-    nl.Text=other.DisplayName; nl.TextColor3=Color3.new(1,1,1); nl.TextSize=14; nl.Font=Enum.Font.GothamBold
+    nl.Text=other.DisplayName; nl.TextColor3=Color3.new(1,1,1); nl.TextSize=14; nl.Font=Enum.Font.GothamSemibold
     nl.TextStrokeColor3=Color3.fromRGB(10,52,92); nl.TextStrokeTransparency=0.4; nl.TextXAlignment=Enum.TextXAlignment.Center; nl.Parent=bb
     local dl=Instance.new("TextLabel"); dl.Size=UDim2.new(1,0,0,14); dl.Position=UDim2.new(0,0,0,20)
     dl.BackgroundTransparency=1; dl.TextColor3=Color3.fromRGB(190,226,250); dl.TextSize=10
     dl.Font=Enum.Font.Gotham; dl.TextXAlignment=Enum.TextXAlignment.Center; dl.Parent=bb
     local sl=Instance.new("TextLabel"); sl.Size=UDim2.new(1,0,0,14); sl.Position=UDim2.new(0,0,0,34)
     sl.BackgroundTransparency=1; sl.RichText=true; sl.Text=""; sl.TextColor3=Color3.new(1,1,1); sl.TextSize=11
-    sl.Font=Enum.Font.GothamBold; sl.TextStrokeColor3=Color3.fromRGB(10,52,92); sl.TextStrokeTransparency=0.4; sl.TextXAlignment=Enum.TextXAlignment.Center; sl.Parent=bb
+    sl.Font=Enum.Font.GothamSemibold; sl.TextStrokeColor3=Color3.fromRGB(10,52,92); sl.TextStrokeTransparency=0.4; sl.TextXAlignment=Enum.TextXAlignment.Center; sl.Parent=bb
     espCache[other]=bb
     task.spawn(function()
         while espOn and espCache[other]==bb do
@@ -818,7 +1043,7 @@ local function buildEspBB(other)
                 nl.TextColor3=getEspColor(other)
                 local okS,sT=pcall(KD.statsOf,other)
                 sl.Text=okS and sT or ""
-            end; task.wait(0.1)
+            end; task.wait(0.2)
         end
     end)
 end
@@ -864,7 +1089,7 @@ local function hpBuild(other,root)
 
     local nameL=Instance.new("TextLabel"); nameL.Size=UDim2.new(1,0,0,16); nameL.BackgroundTransparency=1
     nameL.Text=other.DisplayName; nameL.TextColor3=Color3.new(1,1,1); nameL.TextSize=14
-    nameL.Font=Enum.Font.GothamBold; nameL.TextStrokeColor3=Color3.fromRGB(10,52,92); nameL.TextStrokeTransparency=0.35; nameL.Parent=bb
+    nameL.Font=Enum.Font.GothamSemibold; nameL.TextStrokeColor3=Color3.fromRGB(10,52,92); nameL.TextStrokeTransparency=0.35; nameL.Parent=bb
 
     local barBg=Instance.new("Frame"); barBg.Size=UDim2.new(0.8,0,0,6); barBg.Position=UDim2.new(0.1,0,0,20)
     barBg.BackgroundColor3=Color3.fromRGB(10,52,92); barBg.BackgroundTransparency=0.35; barBg.BorderSizePixel=0; barBg.Parent=bb
@@ -876,7 +1101,7 @@ local function hpBuild(other,root)
 
     local hpL=Instance.new("TextLabel"); hpL.Size=UDim2.new(1,0,0,14); hpL.Position=UDim2.new(0,0,0,29)
     hpL.BackgroundTransparency=1; hpL.TextColor3=Color3.new(1,1,1); hpL.TextSize=12
-    hpL.Font=Enum.Font.GothamBold; hpL.TextStrokeColor3=Color3.fromRGB(10,52,92); hpL.TextStrokeTransparency=0.4; hpL.Text=""; hpL.Parent=bb
+    hpL.Font=Enum.Font.GothamSemibold; hpL.TextStrokeColor3=Color3.fromRGB(10,52,92); hpL.TextStrokeTransparency=0.4; hpL.Text=""; hpL.Parent=bb
 
     local distL=Instance.new("TextLabel"); distL.Size=UDim2.new(1,0,0,12); distL.Position=UDim2.new(0,0,0,44)
     distL.BackgroundTransparency=1; distL.TextColor3=Color3.fromRGB(190,226,250); distL.TextSize=10
@@ -884,7 +1109,7 @@ local function hpBuild(other,root)
 
     local statL=Instance.new("TextLabel"); statL.Size=UDim2.new(1,0,0,14); statL.Position=UDim2.new(0,0,0,58)
     statL.BackgroundTransparency=1; statL.RichText=true; statL.Text=""; statL.TextColor3=Color3.new(1,1,1)
-    statL.TextSize=11; statL.Font=Enum.Font.GothamBold; statL.TextStrokeColor3=Color3.fromRGB(10,52,92); statL.TextStrokeTransparency=0.4; statL.Parent=bb
+    statL.TextSize=11; statL.Font=Enum.Font.GothamSemibold; statL.TextStrokeColor3=Color3.fromRGB(10,52,92); statL.TextStrokeTransparency=0.4; statL.Parent=bb
 
     hpEspCache[other]={bb=bb,root=root,fill=fill,hpL=hpL,distL=distL,nameL=nameL,statL=statL}
 end
@@ -1019,7 +1244,7 @@ function hpEspActivate()
                             e=hpEspCache[other]
                         end
                         if e.src and not (e.src.inst and e.src.inst.Parent) then e.src=nil end
-                        if not e.src and tick()-(e.srcAt or 0)>3 then
+                        if not e.src and tick()-(e.srcAt or 0)>5 then
                             e.src=findHpSource(other,char,hum); e.srcAt=tick()
                         end
                         local pct,txt,tag
@@ -1067,7 +1292,7 @@ function hpOf(plr)
     if not e then e = {char = nil, src = nil, at = 0}; hpSrcCache[plr] = e end
     if e.char ~= c then e.char = c; e.src = nil; e.at = 0 end
     if e.src and not (e.src.inst and e.src.inst.Parent) then e.src = nil end
-    if not e.src and tick() - e.at > 3 then
+    if not e.src and tick() - e.at > 5 then
         e.src = findHpSource(plr, c, hum); e.at = tick()
     end
     if e.src then
@@ -1096,6 +1321,9 @@ local function ragFix(char)
         pcall(function() hum:ChangeState(Enum.HumanoidStateType.GettingUp) end)
     end
     if hum.PlatformStand then hum.PlatformStand = false end
+    local rnow = os.clock()
+    if rnow - (KD.ragAt or 0) < 0.2 then return end
+    KD.ragAt = rnow
     for _, d in ipairs(char:GetDescendants()) do
         if d:IsA("Motor6D") then
             if not d.Enabled then d.Enabled = true end
@@ -1119,6 +1347,21 @@ local function antiRagDeactivate()
     if hum then
         for _, s in ipairs(RAG_STATES) do pcall(function() hum:SetStateEnabled(s, true) end) end
     end
+end
+
+local noclipConn = nil
+local function noclipActivate()
+    if noclipConn then return end
+    noclipConn = RunService.Stepped:Connect(function()
+        local c = player.Character
+        if not c then return end
+        for _, p in ipairs(c:GetChildren()) do
+            if p:IsA("BasePart") and p.CanCollide then p.CanCollide = false end
+        end
+    end)
+end
+local function noclipDeactivate()
+    if noclipConn then noclipConn:Disconnect(); noclipConn = nil end
 end
 
 local killTarget = nil
@@ -1171,7 +1414,7 @@ local function killStart(plr)
                 mr.AssemblyLinearVelocity = Vector3.zero
                 if not sneaked then
                     sneaked = true
-                    if SendSneak then pcall(function() SendSneak:FireServer(plr) end) end
+                    if SendSneak then pcall(function() SendSneak:FireServer(plr) end); KD.sneakAt = tick() end
                     task.wait(0.6)
                 else
                     pcall(function()
@@ -1193,6 +1436,57 @@ local function killStart(plr)
         end
         if killTarget == plr then killStop("done", plr) end
     end)
+end
+
+KD.safe={pos=nil,at=0}
+function KD.safeSpotHere()
+    local c=player.Character
+    local r=c and c:FindFirstChild("HumanoidRootPart")
+    if not r then return false end
+    KD.safe.pos=r.Position
+    if KD.safeSave then pcall(KD.safeSave) end
+    return true
+end
+function KD.safeGo()
+    local c=player.Character
+    local r=c and c:FindFirstChild("HumanoidRootPart")
+    if not (r and KD.safe.pos) then return false end
+    r.CFrame=CFrame.new(KD.safe.pos+Vector3.new(0,3,0))
+    pcall(function()
+        r.AssemblyLinearVelocity=Vector3.zero
+        r.AssemblyAngularVelocity=Vector3.zero
+    end)
+    return true
+end
+local safeThread=nil
+local function safeActivate()
+    if safeThread then return end
+    if not KD.safe.pos and KD.safeSpotHere() and KD.toast then KD.toast("SAFE  spot set here") end
+    safeThread=task.spawn(function()
+        while true do
+            local c=player.Character
+            local hum=c and c:FindFirstChildOfClass("Humanoid")
+            if hum and hum.Health>0 and KD.safe.pos and os.clock()-KD.safe.at>3 then
+                local ok,_,_,cur=pcall(hpOf,player)
+                local hp=(ok and type(cur)=="number") and cur or hum.Health
+                if hp<=KD.low.thr then
+                    KD.safe.at=os.clock()
+                    if killTarget then killStop("stop") end
+                    if KD.safeGo() then
+                        local txt=math.floor(hp+0.5).." hp"
+                        if KD.toast then KD.toast("SAFE  tp at "..txt) end
+                        pcall(function()
+                            game:GetService("StarterGui"):SetCore("SendNotification",{Title="SAFE ZONE",Text="teleported at "..txt,Duration=3})
+                        end)
+                    end
+                end
+            end
+            task.wait(0.1)
+        end
+    end)
+end
+local function safeDeactivate()
+    if safeThread then task.cancel(safeThread); safeThread=nil end
 end
 
 local startCup,stopCup
@@ -1318,6 +1612,8 @@ makeFeature("Force Headlock",   Enum.KeyCode.Unknown,     {onActivate=headlockAc
 makeFeature("Auto Push",       Enum.KeyCode.Unknown,     {onActivate=pushActivate,          onDeactivate=pushDeactivate})
 makeFeature("Auto Stomp",       Enum.KeyCode.Unknown,     {onActivate=stompActivate,         onDeactivate=stompDeactivate})
 makeFeature("Anti Ragdoll", Enum.KeyCode.Unknown, {onActivate=antiRagActivate, onDeactivate=antiRagDeactivate})
+makeFeature("Noclip",       Enum.KeyCode.Unknown, {onActivate=noclipActivate,   onDeactivate=noclipDeactivate})
+makeFeature("Safe Zone TP", Enum.KeyCode.Unknown, {onActivate=safeActivate,     onDeactivate=safeDeactivate})
 makeFeature("Auto Metal Cup",   Enum.KeyCode.Unknown,           {onActivate=startCup,              onDeactivate=stopCup})
 makeFeature("Name ESP",         Enum.KeyCode.Unknown,     {onActivate=espActivate,           onDeactivate=espDeactivate})
 makeFeature("Health ESP",       Enum.KeyCode.Unknown,     {onActivate=hpEspActivate,         onDeactivate=hpEspDeactivate})
@@ -1412,7 +1708,7 @@ do
     })
 end
 
-DX.say("stage 3/3: features ready, building picker")
+DX.stage(3)
 -- ===== theme core: Sky / Dark =====
 KD.theme="sky"
 KD.btnSync={}; KD.onTheme={}; KD.themeRoots={}
@@ -1490,7 +1786,7 @@ local TW_OPEN=TweenInfo.new(0.4,Enum.EasingStyle.Quart,Enum.EasingDirection.Out)
 local TW_SPRING=TweenInfo.new(0.5,Enum.EasingStyle.Elastic,Enum.EasingDirection.Out)
 KD.TW_BAR=TweenInfo.new(0.3,Enum.EasingStyle.Quart,Enum.EasingDirection.Out)
 
-local FX={flow={},spin={},t=0,on=false}
+local FX={flow={},spin={},t=0,on=false,paused=false}
 FX.SKY=Color3.fromRGB(160,222,255)
 FX.PAL={FX.SKY,Color3.new(1,1,1)}
 function FX.sample(u)
@@ -1517,6 +1813,7 @@ function FX.start()
     local acc=0
     trackConn(RunService.Heartbeat:Connect(function(dt)
         FX.t=FX.t+dt
+        if FX.paused then return end
         local sd=dt>0.1 and 0.1 or dt
         for i=#FX.spin,1,-1 do
             local it=FX.spin[i]
@@ -1527,7 +1824,7 @@ function FX.start()
             end
         end
         acc=acc+dt
-        if acc<(DX.touch and 0.066 or 0.033) then return end
+        if acc<(DX.touch and 0.1 or 0.05) then return end
         acc=0
         for i=#FX.flow,1,-1 do
             local it=FX.flow[i]
@@ -1590,7 +1887,7 @@ ss.Transparency=0.15; FX.border(ss,40)
 local stl=Instance.new("TextLabel"); stl.Size=UDim2.new(0,0,0,50); stl.AnchorPoint=Vector2.new(0.5,0)
 stl.Position=UDim2.new(0.5,0,0,10); stl.AutomaticSize=Enum.AutomaticSize.X
 stl.BackgroundTransparency=1; stl.Text="BAD2DABONE"; stl.TextColor3=C_LABEL
-stl.TextSize=22; stl.Font=Enum.Font.GothamBold; stl.TextXAlignment=Enum.TextXAlignment.Center; stl.Parent=selFrame
+stl.TextSize=22; stl.Font=Enum.Font.GothamSemibold; stl.TextXAlignment=Enum.TextXAlignment.Center; stl.Parent=selFrame
 FX.text(stl,0.8,0.14)
 kdThreads[#kdThreads+1]=task.spawn(function()
     local full="BAD2DABONE"
@@ -1614,7 +1911,7 @@ local function makeSelBtn(text,x,color,cb)
     local btn=Instance.new("TextButton")
     btn.Size=UDim2.new(0,110,0,50); btn.Position=UDim2.new(0,x,0,95)
     btn.BackgroundColor3=color; btn.BorderSizePixel=0
-    btn.Text=text; btn.TextColor3=Color3.new(1,1,1); btn.TextSize=13; btn.Font=Enum.Font.GothamBold
+    btn.Text=text; btn.TextColor3=Color3.new(1,1,1); btn.TextSize=13; btn.Font=Enum.Font.GothamSemibold
     btn.Parent=selFrame; Instance.new("UICorner",btn).CornerRadius=UDim.new(0,10)
     FX.sheen(btn); FX.rim(btn)
     btn.MouseButton1Click:Connect(function()
@@ -1711,8 +2008,8 @@ local TAB_NAMES={"Combat","Defense","Misc","Tools","Players"}
 local TAB_W=1/#TAB_NAMES
 local TAB_ITEMS={
     Combat={"Combo Spam","Force Headlock","Auto Push","Auto Stomp","Hitbox+","Brass Knuckles","Auto Metal Cup"},
-    Defense={"God Mode","Heal Boost","Auto Block","Anti Ragdoll","Anti Drag","Anti Rolls","Anti Drop (buggy)","Anti Headlock","PVP Off","PVP On"},
-    Misc={"Value Edit","Name ESP","Health ESP","ESP Stats","Low HP Alert","Teleport Tool"},
+    Defense={"God Mode","Heal Boost","Auto Block","Anti Ragdoll","Anti Drag","Anti Rolls","Anti Drop (buggy)","Anti Headlock","Safe Zone TP","PVP Off","PVP On"},
+    Misc={"Noclip","Value Edit","Name ESP","Health ESP","ESP Stats","Low HP Alert","Teleport Tool"},
 }
 
 local function buildUI(mobile)
@@ -1789,7 +2086,7 @@ local function buildUI(mobile)
     local brand=Instance.new("TextLabel"); brand.Size=UDim2.new(0,0,1,0); brand.Position=UDim2.new(0,14,0,0)
     brand.AutomaticSize=Enum.AutomaticSize.X
     brand.BackgroundTransparency=1; brand.TextColor3=C_LABEL; brand.TextSize=17
-    brand.Font=Enum.Font.GothamBold; brand.TextXAlignment=Enum.TextXAlignment.Left
+    brand.Font=Enum.Font.GothamSemibold; brand.TextXAlignment=Enum.TextXAlignment.Left
     brand.Text="BAD2DABONE"; brand.Parent=title
     FX.text(brand,0.8,0.14)
 
@@ -1833,13 +2130,13 @@ local function buildUI(mobile)
 
     local badge=Instance.new("TextLabel"); badge.Size=UDim2.new(0,58,0,22); badge.AnchorPoint=Vector2.new(1,0.5)
     badge.Position=UDim2.new(1,-46,0.5,0); badge.BackgroundColor3=C_INPUT; badge.BorderSizePixel=0
-    badge.Text="0 on"; badge.TextColor3=C_DIM; badge.TextSize=11; badge.Font=Enum.Font.GothamBold; badge.Parent=title
+    badge.Text="0 on"; badge.TextColor3=C_DIM; badge.TextSize=11; badge.Font=Enum.Font.GothamSemibold; badge.Parent=title
     Instance.new("UICorner",badge).CornerRadius=UDim.new(1,0)
     local badgeScale=Instance.new("UIScale"); badgeScale.Scale=1; badgeScale.Parent=badge
 
     local minBtn=Instance.new("TextButton"); minBtn.Size=UDim2.new(0,26,0,26); minBtn.AnchorPoint=Vector2.new(1,0.5)
     minBtn.Position=UDim2.new(1,-10,0.5,0); minBtn.BackgroundColor3=C_INPUT; minBtn.BorderSizePixel=0
-    minBtn.Text="—"; minBtn.TextColor3=C_LABEL; minBtn.TextSize=14; minBtn.Font=Enum.Font.GothamBold
+    minBtn.Text="—"; minBtn.TextColor3=C_LABEL; minBtn.TextSize=14; minBtn.Font=Enum.Font.GothamSemibold
     minBtn.AutoButtonColor=false; minBtn.Parent=title
     Instance.new("UICorner",minBtn).CornerRadius=UDim.new(1,0)
 
@@ -1850,12 +2147,38 @@ local function buildUI(mobile)
             local d=game:GetService("HttpService"):JSONDecode(readfile(SETTINGS_FILE))
             if type(d.scale)=="number" then settings.scale=math.clamp(d.scale,0.5,1.3) end
             if type(d.notif)=="boolean" then settings.notif=d.notif end
+            if type(d.presets)=="table" then settings.presets=d.presets end
+            if type(d.preset)=="number" then settings.preset=d.preset end
+            if type(d.safe)=="table" then settings.safe=d.safe end
         end
     end)
     local function saveSettings()
         pcall(function()
             if writefile then writefile(SETTINGS_FILE,game:GetService("HttpService"):JSONEncode(settings)) end
         end)
+    end
+    do
+        local sk=tostring(game.PlaceId)
+        local sv=type(settings.safe)=="table" and settings.safe[sk]
+        if type(sv)=="table" and tonumber(sv.x) and tonumber(sv.y) and tonumber(sv.z) then
+            KD.safe.pos=Vector3.new(sv.x,sv.y,sv.z)
+        end
+        KD.safeSave=function()
+            if not KD.safe.pos then return end
+            if type(settings.safe)~="table" then settings.safe={} end
+            settings.safe[sk]={x=KD.safe.pos.X,y=KD.safe.pos.Y,z=KD.safe.pos.Z}
+            saveSettings()
+        end
+        if type(settings.presets)=="table" then
+            for _,p in ipairs(settings.presets) do
+                if type(p)=="table" and type(p.name)=="string" and type(p.acts)=="table" then
+                    local acts=KD.cleanActs(p.acts)
+                    if acts then KD.presets[#KD.presets+1]={name=p.name,acts=acts} end
+                end
+            end
+            KD.presetSeq=#KD.presets-KD.presetBuiltin
+        end
+        if type(settings.preset)=="number" and KD.presets[settings.preset] then KD.applyPreset(settings.preset) end
     end
     local uiScale=Instance.new("UIScale"); uiScale.Scale=settings.scale; uiScale.Parent=root
 
@@ -1930,7 +2253,7 @@ local function buildUI(mobile)
     for i,n in ipairs(TAB_NAMES) do
         local b=Instance.new("TextButton"); b.Size=UDim2.new(TAB_W,0,1,-4); b.Position=UDim2.new(TAB_W*(i-1),0,0,0)
         b.BackgroundTransparency=1; b.BorderSizePixel=0; b.Text=n; b.TextColor3=C_DIM; b.TextSize=11
-        b.Font=Enum.Font.GothamBold; b.AutoButtonColor=false; b.Parent=tabBar
+        b.Font=Enum.Font.GothamSemibold; b.AutoButtonColor=false; b.Parent=tabBar
         b.Activated:Connect(function() selectTab(i) end)
         b.MouseEnter:Connect(function()
             if currentTab~=i then TweenService:Create(b,TW_ROW,{TextColor3=C_KEY}):Play() end
@@ -1978,7 +2301,7 @@ local function buildUI(mobile)
         Instance.new("UICorner",bar).CornerRadius=UDim.new(1,0)
         local l=Instance.new("TextLabel"); l.Size=UDim2.new(1,-22,1,0); l.Position=UDim2.new(0,16,0,0)
         l.BackgroundTransparency=1; l.Text=text; l.TextColor3=C_LABEL; l.TextTransparency=1; l.TextSize=12
-        l.Font=Enum.Font.GothamBold; l.TextXAlignment=Enum.TextXAlignment.Left; l.Parent=f
+        l.Font=Enum.Font.GothamSemibold; l.TextXAlignment=Enum.TextXAlignment.Left; l.Parent=f
         TweenService:Create(f,TW_ROW,{BackgroundTransparency=0.05}):Play()
         TweenService:Create(st,TW_ROW,{Transparency=0.4}):Play()
         TweenService:Create(bar,TW_ROW,{BackgroundTransparency=0}):Play()
@@ -2018,7 +2341,7 @@ local function buildUI(mobile)
 
         local lbl=Instance.new("TextLabel"); lbl.Size=UDim2.new(1,-110,1,0); lbl.Position=UDim2.new(0,12,0,0)
         lbl.BackgroundTransparency=1; lbl.Text=feat.name; lbl.TextColor3=C_DIM; lbl.TextSize=mobile and 14 or 13
-        lbl.Font=Enum.Font.GothamBold; lbl.TextXAlignment=Enum.TextXAlignment.Left; lbl.Parent=row
+        lbl.Font=Enum.Font.GothamSemibold; lbl.TextXAlignment=Enum.TextXAlignment.Left; lbl.Parent=row
         feat.nameLabel=feat.nameLabel or lbl
         feat.labels=feat.labels or {}; table.insert(feat.labels,lbl)
         FX.shrink(lbl)
@@ -2028,7 +2351,7 @@ local function buildUI(mobile)
         if not mobile and feat.key~=Enum.KeyCode.Unknown then
             local kl=Instance.new("TextLabel"); kl.Size=UDim2.new(0,34,0,18); kl.AnchorPoint=Vector2.new(1,0.5)
             kl.Position=UDim2.new(1,-60,0.5,0); kl.BackgroundColor3=C_INPUT; kl.BorderSizePixel=0
-            kl.Text=keyDisplayName(feat.key); kl.TextColor3=C_KEY; kl.TextSize=10; kl.Font=Enum.Font.GothamBold; kl.Parent=row
+            kl.Text=keyDisplayName(feat.key); kl.TextColor3=C_KEY; kl.TextSize=10; kl.Font=Enum.Font.GothamSemibold; kl.Parent=row
             Instance.new("UICorner",kl).CornerRadius=UDim.new(0,4)
         end
 
@@ -2100,7 +2423,7 @@ local function buildUI(mobile)
 
     local function addHeader(page,text)
         local l=Instance.new("TextLabel"); l.Size=UDim2.new(1,0,0,18); l.BackgroundTransparency=1
-        l.Text=string.upper(text); l.TextColor3=C_DIM; l.TextSize=10; l.Font=Enum.Font.GothamBold
+        l.Text=string.upper(text); l.TextColor3=C_DIM; l.TextSize=10; l.Font=Enum.Font.GothamSemibold
         l.TextXAlignment=Enum.TextXAlignment.Left; l.LayoutOrder=nextOrder(page); l.Parent=page
         return l
     end
@@ -2114,7 +2437,7 @@ local function buildUI(mobile)
     end
     local function styleBtn(btn,color)
         btn.BackgroundColor3=KD.cv(color); btn.BorderSizePixel=0; btn.TextColor3=Color3.new(1,1,1)
-        btn.TextSize=12; btn.Font=Enum.Font.GothamBold; btn.AutoButtonColor=false
+        btn.TextSize=12; btn.Font=Enum.Font.GothamSemibold; btn.AutoButtonColor=false
         Instance.new("UICorner",btn).CornerRadius=UDim.new(0,7)
         FX.sheen(btn); FX.rim(btn)
         local sc=Instance.new("UIScale"); sc.Scale=1; sc.Parent=btn
@@ -2172,10 +2495,10 @@ local function buildUI(mobile)
         row.Size=UDim2.new(1,0,0,ROWH+16)
         local lbl=Instance.new("TextLabel"); lbl.Size=UDim2.new(0.6,0,0,18); lbl.Position=UDim2.new(0,12,0,6)
         lbl.BackgroundTransparency=1; lbl.Text=label; lbl.TextColor3=C_LABEL; lbl.TextSize=12
-        lbl.Font=Enum.Font.GothamBold; lbl.TextXAlignment=Enum.TextXAlignment.Left; lbl.Parent=row
+        lbl.Font=Enum.Font.GothamSemibold; lbl.TextXAlignment=Enum.TextXAlignment.Left; lbl.Parent=row
         local valL=Instance.new("TextLabel"); valL.Size=UDim2.new(0.4,-12,0,18); valL.AnchorPoint=Vector2.new(1,0)
         valL.Position=UDim2.new(1,-12,0,6); valL.BackgroundTransparency=1; valL.TextColor3=C_ON; valL.TextSize=12
-        valL.Font=Enum.Font.GothamBold; valL.TextXAlignment=Enum.TextXAlignment.Right; valL.Parent=row
+        valL.Font=Enum.Font.GothamSemibold; valL.TextXAlignment=Enum.TextXAlignment.Right; valL.Parent=row
 
         local track=Instance.new("Frame"); track.Size=UDim2.new(1,-24,0,6); track.AnchorPoint=Vector2.new(0,1)
         track.Position=UDim2.new(0,12,1,-14); track.BackgroundColor3=C_TRACK_OFF; track.BorderSizePixel=0; track.Parent=row
@@ -2366,7 +2689,7 @@ local function buildUI(mobile)
         btn.Text="Loading..."
         task.spawn(function()
             local ok,err=pcall(function()
-                loadstring(game:HttpGet("https://raw.githubusercontent.com/theyaccuseme/premium/refs/heads/main/universal"))()
+                loadstring(game:HttpGet("https://scriptblox.com/raw/Universal-Script-Novoline-204721"))()
             end)
             if ok then btn.Text="✓ Anti VC Ban Loaded"; btn.TextColor3=C_ON
             else btn.Text="Failed"; btn.TextColor3=C_OFF; warn("[Anti VC Ban]",err) end
@@ -2377,10 +2700,58 @@ local function buildUI(mobile)
         function(v) return v<0.005 and "MAX" or string.format("%.2fs",v) end,
         function(v) HL.delay=v<0.005 and 0 or v end,
         function(v) setStatus(v<0.005 and "headlock delay MAX" or string.format("headlock delay %.2fs",v)) end)
-    addSlider(tools,"Headlock burst",1,5,HL.burst,1,
+    addSlider(tools,"Headlock burst",1,100000,HL.burst,100,
         function(v) return math.floor(v).."x" end,
         function(v) HL.burst=v end,
         function(v) setStatus("headlock burst "..math.floor(v).."x") end)
+    local presetBtn
+    local function presetLabel()
+        local p=KD.presets[KD.presetIdx]
+        return "Combo: "..(p and p.name or "?")
+    end
+    local function presetSave()
+        local custom={}
+        for i=KD.presetBuiltin+1,#KD.presets do
+            custom[#custom+1]={name=KD.presets[i].name,acts=KD.presets[i].acts}
+        end
+        settings.presets=custom
+        settings.preset=KD.presetIdx
+        saveSettings()
+    end
+    presetBtn=addAction(tools,presetLabel(),KT(36,122,186),function(btn)
+        KD.applyPreset(KD.presetIdx%#KD.presets+1)
+        btn.Text=presetLabel()
+        presetSave()
+        setStatus("combo: "..table.concat(KD.presets[KD.presetIdx].acts,">"))
+        toast("COMBO  "..KD.presets[KD.presetIdx].name,C_ON)
+    end)
+    addInputAction(tools,"Punch,Drag,Push,Stomp","Save combo",KT(40,130,198),"",function(v)
+        local acts=KD.parseActs(v)
+        if not acts then setStatus("use: Punch Drag DamageTool Push Stomp",C_OFF); return end
+        if #KD.presets-KD.presetBuiltin>=6 then table.remove(KD.presets,KD.presetBuiltin+1) end
+        KD.presetSeq=KD.presetSeq+1
+        KD.presets[#KD.presets+1]={name="Saved "..KD.presetSeq,acts=acts}
+        KD.applyPreset(#KD.presets)
+        presetBtn.Text=presetLabel()
+        presetSave()
+        setStatus("combo saved: "..table.concat(acts,">"))
+        toast("COMBO  saved",C_ON)
+    end)
+    addAction(tools,"Delete current saved combo",KT(22,86,140),function()
+        if KD.presetIdx<=KD.presetBuiltin then setStatus("built-in combos stay",C_OFF); return end
+        table.remove(KD.presets,KD.presetIdx)
+        KD.applyPreset(1)
+        presetBtn.Text=presetLabel()
+        presetSave()
+        setStatus("saved combo deleted")
+    end)
+    addAction(tools,"Safe spot: set here",KT(36,122,186),function()
+        if KD.safeSpotHere() then setStatus("safe spot saved"); toast("SAFE  spot saved",C_ON)
+        else setStatus("no character",C_OFF) end
+    end)
+    addAction(tools,"Safe spot: go now",KT(36,122,186),function()
+        if not KD.safeGo() then setStatus("no safe spot set",C_OFF) end
+    end)
     addAction(tools,"Dump HP sources (console)",KT(38,124,190),function()
         local n=hpDump()
         setStatus("hp dump: "..tostring(n).." entries, see F9")
@@ -2442,7 +2813,7 @@ local function buildUI(mobile)
     plSearch.FocusLost:Connect(function() TweenService:Create(plsStroke,TW_ROW,{Color=C_SEP,Thickness=1}):Play() end)
 
     local plHeader=Instance.new("TextLabel"); plHeader.Size=UDim2.new(1,0,0,18); plHeader.BackgroundTransparency=1
-    plHeader.TextColor3=C_DIM; plHeader.TextSize=10; plHeader.Font=Enum.Font.GothamBold
+    plHeader.TextColor3=C_DIM; plHeader.TextSize=10; plHeader.Font=Enum.Font.GothamSemibold
     plHeader.TextXAlignment=Enum.TextXAlignment.Left; plHeader.LayoutOrder=0; plHeader.Text="PLAYERS (0)"
     plHeader.Parent=playersPage
 
@@ -2458,7 +2829,7 @@ local function buildUI(mobile)
     local plTabBtn,plTabG={},{}
     for i,x in ipairs({0,0.5}) do
         local b=Instance.new("TextButton"); b.Size=UDim2.new(0.5,-4,1,-6); b.Position=UDim2.new(x,i==1 and 3 or 1,0,3)
-        b.BackgroundTransparency=1; b.Text=""; b.TextSize=11; b.Font=Enum.Font.GothamBold; b.AutoButtonColor=false
+        b.BackgroundTransparency=1; b.Text=""; b.TextSize=11; b.Font=Enum.Font.GothamSemibold; b.AutoButtonColor=false
         b.TextColor3=C_DIM; b.ZIndex=2; b.Parent=plTabs
         plTabBtn[i]=b
         plTabG[i]=FX.anim(Instance.new("UIGradient",b),1,0.16); plTabG[i].Enabled=false
@@ -2616,7 +2987,7 @@ local function buildUI(mobile)
 
         local nameL=Instance.new("TextLabel"); nameL.Size=UDim2.new(1,-176,0,16); nameL.Position=UDim2.new(0,44,0,PT)
         nameL.BackgroundTransparency=1; nameL.Text=plr.DisplayName; nameL.TextColor3=C_LABEL; nameL.TextSize=13
-        nameL.Font=Enum.Font.GothamBold; nameL.TextXAlignment=Enum.TextXAlignment.Left
+        nameL.Font=Enum.Font.GothamSemibold; nameL.TextXAlignment=Enum.TextXAlignment.Left
         nameL.TextTruncate=Enum.TextTruncate.AtEnd; nameL.Parent=row
         local subL=Instance.new("TextLabel"); subL.Size=UDim2.new(1,-176,0,12); subL.Position=UDim2.new(0,44,0,PT+15)
         subL.BackgroundTransparency=1; subL.Text="@"..plr.Name; subL.TextColor3=C_DIM; subL.TextSize=10
@@ -2624,7 +2995,7 @@ local function buildUI(mobile)
         subL.TextTruncate=Enum.TextTruncate.AtEnd; subL.Parent=row
         local hpL=Instance.new("TextLabel"); hpL.Size=UDim2.new(1,-176,0,12); hpL.Position=UDim2.new(0,44,0,PT+27)
         hpL.BackgroundTransparency=1; hpL.Text="HP ..."; hpL.TextColor3=C_LABEL; hpL.TextSize=10
-        hpL.Font=Enum.Font.GothamBold; hpL.TextXAlignment=Enum.TextXAlignment.Left; hpL.Parent=row
+        hpL.Font=Enum.Font.GothamSemibold; hpL.TextXAlignment=Enum.TextXAlignment.Left; hpL.Parent=row
 
         local barBg=Instance.new("Frame"); barBg.Size=UDim2.new(1,-20,0,3)
         barBg.Position=UDim2.new(0,10,0,PT+45); barBg.BackgroundColor3=C_TRACK_OFF; barBg.BorderSizePixel=0; barBg.Parent=row
@@ -2709,6 +3080,33 @@ local function buildUI(mobile)
                 end
             end
             task.wait(0.2)
+        end
+    end)
+
+    kdThreads[#kdThreads+1]=task.spawn(function()
+        local wasCd=false
+        while true do
+            local left=0
+            if KD.sneakAt>0 then left=math.max(0,math.ceil(KD.sneakCD-(tick()-KD.sneakAt))) end
+            for plr,e in pairs(plRows) do
+                local b=e.kill
+                if b and b.Parent then
+                    local t
+                    if killTarget==plr then t="STOP"
+                    elseif left>0 then t=left.."s"
+                    else t="KILL" end
+                    if b.Text~=t then b.Text=t end
+                end
+            end
+            if wasCd and left==0 then
+                toast("SNEAK  ready",C_ON,true)
+                pcall(function() setStatus("sneak ready",C_ON) end)
+                pcall(function()
+                    game:GetService("StarterGui"):SetCore("SendNotification",{Title="SNEAK READY",Text="cooldown is over",Duration=4})
+                end)
+            end
+            wasCd=left>0
+            task.wait(0.25)
         end
     end)
 
@@ -2818,6 +3216,7 @@ trackConn(    UIS.InputChanged:Connect(function(i)
     local minToken=0
     minBtn.Activated:Connect(function()
         minimized=not minimized
+        FX.paused=minimized
         minToken=minToken+1
         local mine=minToken
         TweenService:Create(root,TweenInfo.new(0.3,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{
@@ -2860,6 +3259,7 @@ trackConn(    UIS.InputBegan:Connect(function(i,gpe)
         if i.KeyCode==Enum.KeyCode.End then
             if mobile then return end
             gui.Enabled=not gui.Enabled
+            FX.paused=not gui.Enabled
         end
     end))
 
@@ -2898,11 +3298,11 @@ local function buildSneakPanel()
     sbf.BackgroundColor3=KT(28,98,156); sbf.BorderSizePixel=0; sbf.Parent=sb
     local stl2=Instance.new("TextLabel"); stl2.Size=UDim2.new(1,-50,1,0); stl2.Position=UDim2.new(0,12,0,0)
     stl2.BackgroundTransparency=1; stl2.Text="Sneak Tool"; stl2.TextColor3=C_LABEL; stl2.TextSize=13
-    stl2.Font=Enum.Font.GothamBold; stl2.TextXAlignment=Enum.TextXAlignment.Left; stl2.Parent=sb
+    stl2.Font=Enum.Font.GothamSemibold; stl2.TextXAlignment=Enum.TextXAlignment.Left; stl2.Parent=sb
     FX.shrink(stl2); FX.text(stl2,0.9,0.14)
     local cb=Instance.new("TextButton"); cb.Size=UDim2.new(0,24,0,24); cb.Position=UDim2.new(1,-30,0.5,-12)
     cb.BackgroundColor3=KT(20,82,134); cb.BorderSizePixel=0; cb.Text="✕"; cb.TextColor3=Color3.new(1,1,1)
-    cb.TextSize=12; cb.Font=Enum.Font.GothamBold; cb.Parent=sb
+    cb.TextSize=12; cb.Font=Enum.Font.GothamSemibold; cb.Parent=sb
     Instance.new("UICorner",cb).CornerRadius=UDim.new(1,0); cb.MouseButton1Click:Connect(function() ssg.Enabled=false end)
 
     local sdrag,sds,ssp=false,nil,nil
@@ -2936,9 +3336,8 @@ local function buildSneakPanel()
     local autoOn=false
     local autoThread=nil
 
-    local SNEAK_CD=125
-    local lastSneakAt=0
-    local function markSneak() lastSneakAt=tick() end
+    local SNEAK_CD=KD.sneakCD
+    local function markSneak() KD.sneakAt=tick() end
     KD.sneak=function(other)
         sneakTarget=other
         if not SendSneak then
@@ -2955,8 +3354,8 @@ local function buildSneakPanel()
     end
     kdThreads[#kdThreads+1]=task.spawn(function()
         while true do
-            local left=SNEAK_CD-(tick()-lastSneakAt)
-            if lastSneakAt>0 and left>0 then
+            local left=SNEAK_CD-(tick()-KD.sneakAt)
+            if KD.sneakAt>0 and left>0 then
                 stl2.Text=string.format("Sneak Tool  ·  %ds",math.ceil(left))
             else
                 stl2.Text="Sneak Tool"
@@ -2968,7 +3367,7 @@ local function buildSneakPanel()
     local function sBtn(text,y,color)
         local b=Instance.new("TextButton"); b.Size=UDim2.new(1,-16,0,30); b.Position=UDim2.new(0,8,1,y)
         b.BackgroundColor3=color; b.BorderSizePixel=0; b.Text=text; b.TextColor3=Color3.new(1,1,1)
-        b.TextSize=12; b.Font=Enum.Font.GothamBold; b.AutoButtonColor=false; b.Parent=sp
+        b.TextSize=12; b.Font=Enum.Font.GothamSemibold; b.AutoButtonColor=false; b.Parent=sp
         Instance.new("UICorner",b).CornerRadius=UDim.new(0,8)
         FX.sheen(b); FX.rim(b)
         return b
@@ -3091,7 +3490,7 @@ local function buildSneakPanel()
         if autoOn then
             autoThread=task.spawn(function()
                 while autoOn do
-                    if sneakTarget and sneakTarget.Parent and SendSneak and tick()-lastSneakAt>=SNEAK_CD then
+                    if sneakTarget and sneakTarget.Parent and SendSneak and tick()-KD.sneakAt>=SNEAK_CD then
                         pcall(function() SendSneak:FireServer(sneakTarget) end)
                         markSneak()
                     end
@@ -3201,13 +3600,14 @@ function DX.launch(mobile)
     DX.launched=true
     local ok,err=xpcall(buildUI,function(e) return tostring(e).."\n"..tostring(debug.traceback()) end,mobile)
     if ok then
-        DX.say(nil)
+        DX.hide()
     else
         warn("[kd] buildUI failed:",err)
         DX.say("UI failed: "..tostring(err):sub(1,450).."\n(tap to dismiss)",true)
     end
 end
-DX.say(nil)
+DX.stage(4)
+task.delay(0.9,function() DX.hide() end)
 makeSelBtn("PC",    20,  KT(40,130,198),  function() DX.launch(false) end)
 makeSelBtn("Mobile",150, KT(40,130,198),  function() DX.launch(true) end)
 if DX.name~="unknown" then ssub.Text="Select platform  ·  "..DX.name end
